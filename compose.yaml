@@ -1,5 +1,6 @@
 services:
   bootserve:
+    image: bootserve:local
     build: .
     network_mode: host
     cap_add: [NET_ADMIN]

@@ -10,7 +10,7 @@ test:
 check: build test
 	test -z "$$(gofmt -l *.go)"
 	go vet ./...
-	shellcheck -s bash bootserve runtime/*.sh tests/*.sh
+	shellcheck -x -s bash bootserve runtime/*.sh tests/*.sh
 	bash tests/cli.sh
 smoke: build
 	sudo bash tests/network.sh

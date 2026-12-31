@@ -4,7 +4,29 @@ Start a temporary network installer for one wired UEFI x64 computer. An existing
 
 Use a Mac with a bridged Lima VM or a Linux host with Docker Compose. An ARM64 Mac can serve an x86-64 target. Installers and private profiles stay local.
 
-## First menu
+## Container quick start
+
+From a clean checkout on Linux, install Docker Engine and Compose v2, Bash and curl. The Docker build compiles the server. Media tools including 7-Zip run inside the image. No host Go installation or Make is needed. Use a local Docker context. Supply the verified checksum as described below and edit the sample MAC before starting.
+
+```sh
+./bootserve --container build
+./bootserve --container media fetch
+./bootserve --container media import debian ~/Downloads/netboot.tar.gz "$DEBIAN_SHA256"
+cp examples/menu.yaml target.local.yaml
+# Edit target.local.yaml and substitute your controller's wired interface for enp3s0.
+./bootserve --container preview target.local.yaml
+./bootserve --container up target.local.yaml enp3s0 --dry-run
+./bootserve --container up target.local.yaml enp3s0
+./bootserve --container status
+# After installation
+./bootserve --container down
+```
+
+Use the same prefix for Windows and Ubuntu imports. Rebuild after updates. Keep answers under the profile directory and reference them by relative path. The tools mount that directory read-only. Only the serving container uses host networking and NET_ADMIN. No Docker socket is passed into the containers.
+
+On macOS, Docker can run the same build and preparation commands. Use the default Linux architecture matching the Mac. The launcher copies the executable into a disposable bridged Lima VM for serving because ordinary Docker Desktop networking does not carry the LAN PXE broadcasts. For an entirely container-based runtime, run these commands inside a bridged Linux host or VM. Read [network setup](docs/network.md) first.
+
+## Native tools and first menu
 
 1. Install Go 1.27.3, Bash, Make, curl, shasum, bsdtar and OpenSSL. Install ShellCheck for tests. See [network setup](docs/network.md) for Lima and Linux prerequisites.
 2. Run these commands from the checkout. Substitute the SHA-256 of a verified **amd64 Debian 13 netboot archive** from the [Debian installer distribution](https://deb.debian.org/debian/dists/trixie/main/installer-amd64/current/images/). Check the distribution signatures independently.
@@ -61,4 +83,4 @@ Use only on a trusted, isolated installation network. MAC and neighbor filtering
 
 ## Development
 
-Run `make check` for builds, formatting, vet, Go tests, ShellCheck and CLI tests. Run `make smoke` on a disposable Linux host with sudo, iproute2, util-linux, dnsmasq-base and curl with TFTP. It uses two isolated network namespaces. CI builds the Linux image. The physical Secure Boot chain and unattended partitioning require separate hardware validation.
+Run `make check` for builds, formatting, vet, Go tests, ShellCheck and CLI tests. Run `make smoke` on a disposable Linux host with sudo, iproute2, util-linux, dnsmasq-base and curl with TFTP. It uses two isolated network namespaces. CI builds the Linux image and runs `sudo bash tests/container.sh` on a disposable runner with a dummy interface. The physical Secure Boot chain and unattended partitioning require separate hardware validation.

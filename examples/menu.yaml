@@ -1,0 +1,4 @@
+# One wired Ethernet client per disposable session.
+mac: "02:00:00:00:00:42"
+menu: [debian]
+minutes: 90

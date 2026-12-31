@@ -1,0 +1,12 @@
+services:
+  bootserve:
+    build: .
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    command: ["${BOOT_IFACE:-eth0}"]
+    volumes:
+      - ./.session:/session:ro
+      - ${BOOTSERVE_MEDIA:-./media}:/media:ro
+    tmpfs:
+      - /run
+    restart: "no"

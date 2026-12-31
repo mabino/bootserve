@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="10"><title>Bootserve · Session</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191c;color:#f3f6f0;font:16px/1.55 system-ui,sans-serif}
+main{max-width:880px;margin:auto;padding:clamp(1rem,5vw,4rem)}header,.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+header{border-bottom:1px solid #3b4948;padding-bottom:20px}strong{font-size:22px}em{color:#84ebbd;font-style:normal}
+h1{font-size:clamp(2rem,6vw,3.6rem);letter-spacing:-.05em;line-height:1.1;margin:40px 0 8px}
+p,time,dt,footer{color:#aec1c0}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:20px;background:#1b292c;padding:22px;border-radius:14px}
+dd,code,time{font-family:ui-monospace,monospace}dd{margin:6px 0 0}h2{font-size:18px;margin-top:32px}
+.row{border-top:1px solid #344446;padding:12px 0}footer{margin-top:32px;font-size:14px}
+</style></head><body><main>
+<header><strong>↥ Bootserve</strong><em>● Serving · ProxyDHCP</em></header>
+<h1>{{if .P.Install}}{{if .Claimed}}Boot script claimed{{else}}Awaiting target{{end}}{{else}}Interactive menu{{end}}</h1>
+<p>UEFI x64 · {{range .P.Menu}}{{.}} &nbsp; {{end}}</p>
+<dl><div><dt>Authorized client</dt><dd>{{.P.MAC}}</dd></div><div><dt>Boot server</dt><dd>{{.IP}}</dd></div><div><dt>Expires at</dt><dd>{{.Until.UTC.Format "15:04:05"}} UTC</dd></div></dl>
+<h2>Session activity</h2>{{range .Events}}<div class="row"><span>{{.Name}}</span><time>{{.Time}} UTC</time></div>{{end}}
+<footer>Requests show installer activity. Verify installation on the target before running <code>bootserve down</code>.</footer></main></body></html>

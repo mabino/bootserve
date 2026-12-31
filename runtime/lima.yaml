@@ -1,0 +1,21 @@
+base: template:debian-13
+cpus: 2
+memory: 2GiB
+disk: 12GiB
+networks:
+- lima: bridged
+  interface: pxe0
+containerd:
+  system: false
+  user: false
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -euo pipefail
+    export DEBIAN_FRONTEND=noninteractive
+    # Do not start a general Samba server while installing the package.
+    systemctl mask smbd nmbd samba-ad-dc
+    apt-get update -qq
+    apt-get install -y --no-install-recommends dnsmasq-base samba iproute2
+    id bootuser >/dev/null 2>&1 || useradd -M -s /usr/sbin/nologin bootuser

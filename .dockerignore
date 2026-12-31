@@ -1,4 +1,10 @@
 *
-!build
-build/*
-!build/bootserved
+!go.mod
+!go.sum
+!main.go
+!profile.go
+!server.go
+!dashboard.html
+!runtime
+runtime/*
+!runtime/media.sh

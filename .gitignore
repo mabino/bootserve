@@ -1,0 +1,15 @@
+/build/
+/media/
+/.session*
+/*.local.yaml
+*.iso
+*.wim
+*.efi
+*.pem
+*.key
+*.db
+.env*
+.venv/
+__pycache__/
+node_modules/
+.DS_Store

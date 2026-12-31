@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base=$(cd "$(dirname "$0")" && pwd -P)
+session="$base/.session"
+export BOOTSERVE_MEDIA=${BOOTSERVE_MEDIA:-$base/media}
+control="$base/build/control"
+usage() {
+  echo 'bootserve media fetch | media import debian|ubuntu|windows FILE SHA256
+bootserve preview PROFILE
+bootserve up PROFILE INTERFACE [--confirm TOKEN] [--dry-run]
+bootserve status | down'
+}
+compose() { docker compose -p bootserve -f "$base/compose.yaml" "$@"; }
+down() {
+  if [[ ! -d $session ]]; then echo 'No session'; return; fi
+  if [[ -f $session/instance ]]; then
+    local vm
+    read -r vm < "$session/instance"
+    [[ $vm =~ ^bootserve-[0-9a-f]{12}$ ]] || return 1
+    if limactl list --format '{{.Name}}' | grep -Fx "$vm" >/dev/null; then
+      limactl delete --force "$vm" || return 1
+    fi
+  elif [[ -f $session/compose ]]; then
+    compose down || return 1
+  fi
+  rm -rf "$session"
+  echo 'Session removed. Verified media retained.'
+}
+case "${1:-}" in
+  -h|--help|help) usage; exit ;;
+  status) curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8787/ready; exit ;;
+  down) down; exit ;;
+  media)
+    [[ ! -d $session ]] || { echo 'Stop the session before changing the cache' >&2; exit 1; }
+    shift; exec "$base/runtime/media.sh" "$@" ;;
+  preview) [[ $# == 2 ]] || exit 2; exec "$control" preview "$2" ;;
+  up) [[ $# -ge 3 ]] || { usage; exit 2; } ;;
+  *) usage; exit 2 ;;
+esac
+profile=$2
+export BOOT_IFACE=$3
+shift 3
+[[ $BOOT_IFACE =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$ ]] || exit 2
+dry=false
+export BOOTSERVE_CONFIRM=''
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --confirm) BOOTSERVE_CONFIRM=${2:?Missing confirmation}; shift 2 ;;
+    --dry-run) dry=true; shift ;;
+    *) usage; exit 2 ;;
+  esac
+done
+"$control" preview "$profile"
+if "$dry"; then echo "Dry run on $BOOT_IFACE. No services started."; exit; fi
+[[ $BOOTSERVE_MEDIA == /* && $BOOTSERVE_MEDIA != / ]] || { echo 'Use an absolute dedicated media directory' >&2; exit 1; }
+if curl --noproxy '*' -s --max-time 1 http://127.0.0.1:8787/ready >/dev/null; then echo 'Dashboard port already occupied' >&2; exit 1; fi
+mkdir -m 700 "$session" || { echo 'Use bootserve down before starting another session' >&2; exit 1; }
+trap 'down' EXIT
+"$control" stage "$profile" "$session" "$BOOTSERVE_MEDIA"
+unset BOOTSERVE_CONFIRM
+case "$(uname -s)" in
+ Darwin)
+   [[ -x /opt/socket_vmnet/bin/socket_vmnet ]] || { echo 'Install the Lima socket_vmnet helper first. See docs/network.md' >&2; exit 1; }
+   bridge=$(limactl network list | awk '$1=="bridged" && $2=="bridged" {print $NF}')
+   [[ $bridge == "$BOOT_IFACE" ]] || { echo "Lima bridged interface is $bridge. Check docs/network.md" >&2; exit 1; }
+   vm=bootserve-$(openssl rand -hex 6)
+   echo "$vm" > "$session/instance"
+   cp "$base/build/bootserved" "$session/bootserved"
+   limactl start --tty=false --name="$vm" --mount-only="$session" --mount-only="$BOOTSERVE_MEDIA" "$base/runtime/lima.yaml"
+   limactl shell --workdir=/ "$vm" sudo systemd-run --unit=bootserve --collect "$session/bootserved" serve "$session/profile.yaml" "$BOOTSERVE_MEDIA" pxe0
+   ;;
+ Linux)
+   if [[ -n $(docker ps -aq --filter label=com.docker.compose.project=bootserve) ]]; then echo 'Docker project bootserve already exists' >&2; exit 1; fi
+   touch "$session/compose"
+   compose up -d --build ;;
+ *) echo 'Unsupported platform' >&2; exit 1 ;;
+esac
+for _ in {1..30}; do
+  if "$base/bootserve" status >/dev/null 2>&1; then
+    echo 'Dashboard: http://127.0.0.1:8787/'
+    trap - EXIT
+    exit 0
+  fi
+  sleep 1
+done
+echo 'Startup failed. Check the LAN interface and port conflicts.' >&2
+if [[ -f $session/instance ]]; then
+  limactl shell --workdir=/ "$vm" sudo journalctl --no-pager -u bootserve -n 12
+else
+  compose logs --tail 12
+fi
+exit 1
